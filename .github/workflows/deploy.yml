@@ -1,0 +1,28 @@
+name: Deploy
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+  packages: write
+  deployments: write
+  id-token: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      PROD_DEPLOY_KEY: ${{ secrets.PROD_DEPLOY_KEY }}
+      REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+    steps:
+      - uses: actions/checkout@v3
+      - name: Build
+        run: docker build -t myapp:${{ github.sha }} .
+      - name: Push to registry
+        run: |
+          echo "$REGISTRY_TOKEN" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+          docker push ghcr.io/${{ github.repository }}:${{ github.sha }}
+      - name: Deploy to prod
+        run: |
+          echo "Deploying with key: $PROD_DEPLOY_KEY"
+          ssh -i <(echo "$PROD_DEPLOY_KEY") deploy@prod.internal "systemctl restart app"
